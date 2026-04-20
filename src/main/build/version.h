@@ -22,7 +22,8 @@
 
 #include "common/utils.h"
 
-#define FC_FIRMWARE_NAME            "Betaflight"
+#define FC_FIRMWARE_NAME            "Betaflight-Gater"
+// Keep MSP identifier "BTFL" so Betaflight Configurator still recognises the firmware.
 #define FC_FIRMWARE_IDENTIFIER      "BTFL"
 
 #define FC_CALVER_BASE_YEAR 2000
@@ -34,7 +35,7 @@
 // Increment when a bug-fix release is made (0 for initial YYYY.MM.X release)
 #define FC_VERSION_PATCH_LEVEL      0
 // Optional suffix for pre-releases (alpha, beta, rc1, etc). Use empty value (not "") for final releases
-#define FC_VERSION_SUFFIX "alpha"
+#define FC_VERSION_SUFFIX
 
 // Prepend "-" to non-empty suffix
 //  Minimal helper: only tests two cases — empty vs a single string literal

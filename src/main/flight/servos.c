@@ -55,7 +55,7 @@
 
 #include "rx/rx.h"
 
-PG_REGISTER_WITH_RESET_FN(servoConfig_t, servoConfig, PG_SERVO_CONFIG, 0);
+PG_REGISTER_WITH_RESET_FN(servoConfig_t, servoConfig, PG_SERVO_CONFIG, 1);
 
 void pgResetFn_servoConfig(servoConfig_t *servoConfig)
 {
@@ -64,6 +64,7 @@ void pgResetFn_servoConfig(servoConfig_t *servoConfig)
     servoConfig->tri_unarmed_servo = 1;
     servoConfig->servo_lowpass_freq = 0;
     servoConfig->channelForwardingStartChannel = AUX1;
+    servoConfig->gate_until_armed = 0;
 
 #ifdef SERVO1_PIN
     servoConfig->dev.ioTags[0] = IO_TAG(SERVO1_PIN);
@@ -359,6 +360,14 @@ static void filterServos(void);
 
 void writeServos(void)
 {
+    // gate_until_armed: suppress all servo PWM writes whenever disarmed.
+    // On first power-on (never armed) servos receive no signal at all; on disarm after flight
+    // the last PWM state is held by most servos. First arm after boot will start PWM output,
+    // which may cause a small jerk as the servo snaps to the current mixer-commanded value.
+    if (servoConfig()->gate_until_armed && !ARMING_FLAG(ARMED)) {
+        return;
+    }
+
     servoTable();
     filterServos();
 

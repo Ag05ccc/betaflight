@@ -120,6 +120,7 @@ typedef struct modeActivationCondition_s {
     channelRange_t range;
     modeLogic_e modeLogic;
     boxId_e linkedTo;
+    uint8_t requiresInFlight;               // if non-zero, mode activates only after throttle has been raised since arming, AND requires a fresh low->high switch transition while flying
 } modeActivationCondition_t;
 
 PG_DECLARE_ARRAY(modeActivationCondition_t, MAX_MODE_ACTIVATION_CONDITION_COUNT, modeActivationConditions);

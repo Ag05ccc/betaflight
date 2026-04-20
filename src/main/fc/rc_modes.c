@@ -32,6 +32,7 @@
 #include "config/config.h"
 #include "config/feature.h"
 
+#include "fc/core.h"
 #include "fc/rc_controls.h"
 
 #include "io/piniobox.h"
@@ -56,7 +57,13 @@ static uint8_t activeMacArray[MAX_MODE_ACTIVATION_CONDITION_COUNT];
 static int activeLinkedMacCount = 0;
 static uint8_t activeLinkedMacArray[MAX_MODE_ACTIVATION_CONDITION_COUNT];
 
-PG_REGISTER_ARRAY(modeActivationCondition_t, MAX_MODE_ACTIVATION_CONDITION_COUNT, modeActivationConditions, PG_MODE_ACTIVATION_PROFILE, 5);
+// Per-MAC "armed for trigger" state used by requiresInFlight gating: a MAC with
+// requiresInFlight=1 only becomes active after its switch has been observed LOW at least
+// once while wasThrottleRaised() is true. Cleared when wasThrottleRaised() goes false
+// (disarm or not yet taken off) so each flight needs a fresh low->high transition.
+static bool macArmedForTrigger[MAX_MODE_ACTIVATION_CONDITION_COUNT];
+
+PG_REGISTER_ARRAY(modeActivationCondition_t, MAX_MODE_ACTIVATION_CONDITION_COUNT, modeActivationConditions, PG_MODE_ACTIVATION_PROFILE, 6);
 
 #if defined(USE_CUSTOM_BOX_NAMES)
 PG_REGISTER(modeActivationConfig_t, modeActivationConfig, PG_MODE_ACTIVATION_CONFIG, 0);
@@ -144,14 +151,33 @@ void updateActivatedModes(void)
     memset(&stickyModes, 0, sizeof(stickyModes));
     bitArraySet(&stickyModes, BOXPARALYZE);
 
+    const bool inFlight = wasThrottleRaised();
+    if (!inFlight) {
+        // On the ground (disarmed, or armed but throttle never raised): reset every
+        // requiresInFlight MAC so a fresh low->high transition is required next flight.
+        memset(macArmedForTrigger, 0, sizeof(macArmedForTrigger));
+    }
+
     // determine which conditions set/clear the mode
     for (int i = 0; i < activeMacCount; i++) {
-        const modeActivationCondition_t *mac = modeActivationConditions(activeMacArray[i]);
+        const uint8_t macIndex = activeMacArray[i];
+        const modeActivationCondition_t *mac = modeActivationConditions(macIndex);
 
         if (bitArrayGet(&stickyModes, mac->modeId)) {
             updateMasksForStickyModes(mac, &andMask, &newMask);
         } else if (mac->modeId < CHECKBOX_ITEM_COUNT) {
-            bool bActive = isRangeActive(mac->auxChannelIndex, &mac->range);
+            const bool rangeActive = isRangeActive(mac->auxChannelIndex, &mac->range);
+            bool bActive = rangeActive;
+            if (mac->requiresInFlight) {
+                if (!inFlight) {
+                    bActive = false;
+                } else if (!rangeActive) {
+                    macArmedForTrigger[macIndex] = true;
+                    bActive = false;
+                } else {
+                    bActive = macArmedForTrigger[macIndex];
+                }
+            }
             updateMasksForMac(mac, &andMask, &newMask, bActive);
         }
     }

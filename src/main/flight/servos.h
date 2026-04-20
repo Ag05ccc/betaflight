@@ -125,6 +125,7 @@ typedef struct servoConfig_s {
     uint16_t servo_lowpass_freq;            // lowpass servo filter frequency selection; 1/1000ths of loop freq
     uint8_t tri_unarmed_servo;              // send tail servo correction pulses even when unarmed
     uint8_t channelForwardingStartChannel;
+    uint8_t gate_until_armed;               // if non-zero, skip all servo PWM writes while disarmed (including before first arm)
 } servoConfig_t;
 
 PG_DECLARE(servoConfig_t, servoConfig);

@@ -1229,7 +1229,7 @@ static void cliRxFailsafe(const char *cmdName, char *cmdline)
 
 static void printAux(dumpFlags_t dumpMask, const modeActivationCondition_t *modeActivationConditions, const modeActivationCondition_t *defaultModeActivationConditions, const char *headingStr)
 {
-    const char *format = "aux %u %u %u %u %u %u %u";
+    const char *format = "aux %u %u %u %u %u %u %u %u";
     // print out aux channel settings
     headingStr = cliPrintSectionHeading(dumpMask, false, headingStr);
     for (uint32_t i = 0; i < MAX_MODE_ACTIVATION_CONDITION_COUNT; i++) {
@@ -1249,7 +1249,8 @@ static void printAux(dumpFlags_t dumpMask, const modeActivationCondition_t *mode
                     MODE_STEP_TO_CHANNEL_VALUE(macDefault->range.startStep),
                     MODE_STEP_TO_CHANNEL_VALUE(macDefault->range.endStep),
                     macDefault->modeLogic,
-                    linkedTo ? linkedTo->permanentId : 0
+                    linkedTo ? linkedTo->permanentId : 0,
+                    macDefault->requiresInFlight
                 );
             }
         }
@@ -1263,7 +1264,8 @@ static void printAux(dumpFlags_t dumpMask, const modeActivationCondition_t *mode
                 MODE_STEP_TO_CHANNEL_VALUE(mac->range.startStep),
                 MODE_STEP_TO_CHANNEL_VALUE(mac->range.endStep),
                 mac->modeLogic,
-                linkedTo ? linkedTo->permanentId : 0
+                linkedTo ? linkedTo->permanentId : 0,
+                mac->requiresInFlight
             );
         }
     }
@@ -1317,23 +1319,36 @@ static void cliAux(const char *cmdName, char *cmdline)
                     validArgumentCount++;
                 }
             }
+            ptr = nextArg(ptr);
+            if (ptr) {
+                val = atoi(ptr);
+                if (val == 0 || val == 1) {
+                    mac->requiresInFlight = val;
+                    validArgumentCount++;
+                }
+            }
             if (validArgumentCount == 4) { // for backwards compatibility
                 mac->modeLogic = MODELOGIC_OR;
                 mac->linkedTo = 0;
+                mac->requiresInFlight = 0;
             } else if (validArgumentCount == 5) { // for backwards compatibility
                 mac->linkedTo = 0;
-            } else if (validArgumentCount != 6) {
+                mac->requiresInFlight = 0;
+            } else if (validArgumentCount == 6) { // for backwards compatibility
+                mac->requiresInFlight = 0;
+            } else if (validArgumentCount != 7) {
                 memset(mac, 0, sizeof(modeActivationCondition_t));
             }
             analyzeModeActivationConditions();
-            cliPrintLinef( "aux %u %u %u %u %u %u %u",
+            cliPrintLinef( "aux %u %u %u %u %u %u %u %u",
                 i,
                 findBoxByBoxId(mac->modeId)->permanentId,
                 mac->auxChannelIndex,
                 MODE_STEP_TO_CHANNEL_VALUE(mac->range.startStep),
                 MODE_STEP_TO_CHANNEL_VALUE(mac->range.endStep),
                 mac->modeLogic,
-                findBoxByBoxId(mac->linkedTo)->permanentId
+                findBoxByBoxId(mac->linkedTo)->permanentId,
+                mac->requiresInFlight
             );
         } else {
             cliShowArgumentRangeError(cmdName, "INDEX", 0, MAX_MODE_ACTIVATION_CONDITION_COUNT - 1);
@@ -7774,7 +7789,7 @@ STATIC_UNIT_TESTED void cliHelp(const char *cmdName, char *cmdline);
 // should be sorted a..z for bsearch()
 const clicmd_t cmdTable[] = {
     CLI_COMMAND_DEF("adjrange", "configure adjustment ranges", "<index> <unused> <range channel> <start> <end> <function> <select channel> [<center> <scale>]", cliAdjustmentRange),
-    CLI_COMMAND_DEF("aux", "configure modes", "<index> <mode> <aux> <start> <end> <logic>", cliAux),
+    CLI_COMMAND_DEF("aux", "configure modes", "<index> <mode> <aux> <start> <end> <logic> <linked> <in_flight>", cliAux),
 #ifdef USE_CLI_BATCH
     CLI_COMMAND_DEF("batch", "start or end a batch of commands", "start | end", cliBatch),
 #endif
