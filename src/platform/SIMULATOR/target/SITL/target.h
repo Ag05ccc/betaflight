@@ -52,7 +52,7 @@
 //#define ENABLE_SIMULATOR_ACC_SYNC 1
 //#define ENABLE_SIMULATOR_GYRO_SYNC 1
 //#define ENABLE_SIMULATOR_IMU_SYNC 1
-//#define ENABLE_SIMULATOR_GYROPID_SYNC 1
+#define ENABLE_SIMULATOR_GYROPID_SYNC 1
 
 // file name to save config
 #define EEPROM_FILENAME "eeprom.bin"
